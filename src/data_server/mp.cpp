@@ -12,10 +12,12 @@
 #include "webSrv.h"
 
 //------------------------------------------------------------------------------
-//【道岔健康管理系统接入】入库前通知
+//【道岔健康管理系统接入】入库后通知
 //
-// 作用：tds 把记录写进数据库之前，通过 websocket 向外广播一条通知，
+// 作用：tds 把记录写进数据库之后，通过 websocket 向外广播一条通知，
 //       健康管理系统中心端订阅后即可实时收到数据，不必轮询 db.select。
+//       通知在 db.Insert() 成功返回之后才发，此时记录（以及它带的图片/曲线文件）
+//       已经落盘，中心端收到通知后按 url 回站机下载一定下载得到。
 //       结构化数据（温湿度、缺口值等）在通知里直接携带；
 //       带图片/曲线/视频的，记录里的 file、valAttr 字段原样带上，
 //       中心端按约定的 url 规则自行回站机下载。
@@ -29,8 +31,10 @@
 // 通知格式与 db.select 的返回保持一致，中心端一套解析逻辑通用：
 //   {"jsonrpc":"2.0","method":"db.beforeInsert",
 //    "params":{"tag":"<位号>","records":[<记录>]}}
+//   注：method 名沿用 db.beforeInsert（中心端按这个名字订阅，改名要两边一起改），
+//       实际发送时机是入库成功之后。
 //
-// 移除本功能：删掉本注释块、isDbBeforeInsertNotifyEnabled()、notifyBeforeInsert()、
+// 移除本功能：删掉本注释块、isDbBeforeInsertNotifyEnabled()、notifyAfterInsert()、
 //             以及 saveToDB() 里那一行调用即可，其它代码无需改动。
 //------------------------------------------------------------------------------
 static bool isDbBeforeInsertNotifyEnabled()
@@ -45,7 +49,7 @@ static bool isDbBeforeInsertNotifyEnabled()
 	return enabled;
 }
 
-static void notifyBeforeInsert(const std::string& tag, const std::string& sDe)
+static void notifyAfterInsert(const std::string& tag, const std::string& sDe)
 {
 	if (!isDbBeforeInsertNotifyEnabled()) {
 		return;
@@ -62,8 +66,8 @@ static void notifyBeforeInsert(const std::string& tag, const std::string& sDe)
 		sNotify = jNotify.dump() + "\n\n";
 	}
 	catch (const std::exception& e) {
-		//单条记录拼坏了不该影响入库，只记日志后照常入库
-		LOG("[error][入库前通知]记录格式错误,tag=" + tag + ",err=" + std::string(e.what()));
+		//单条记录拼坏了不该影响主流程，只记日志
+		LOG("[error][入库后通知]记录格式错误,tag=" + tag + ",err=" + std::string(e.what()));
 		return;
 	}
 
@@ -1107,10 +1111,13 @@ void MP::saveToDB() {
 	DB_TIME dbt;
 	dbt.fromStr(m_stDataLastUpdate.toStr(true));
 
-	//【健康管理系统接入】入库前向外通知。开关关闭时本行只做一次 bool 判断，不影响原有行为
-	notifyBeforeInsert(getTag(), sDe);
-
-	db.Insert(getTag().c_str(), sDe, &dbt);
+	//【健康管理系统接入】先入库，入库成功后再向外通知：
+	//记录（含 file 字段指向的图片/曲线文件）此时已经落盘，中心端收到通知后回站机下载一定拿得到。
+	//开关关闭时 notifyAfterInsert 内部只做一次 bool 判断，不影响原有行为
+	bool bInserted = db.Insert(getTag().c_str(), sDe, &dbt);
+	if (bInserted) {
+		notifyAfterInsert(getTag(), sDe);
+	}
 
 }
 
