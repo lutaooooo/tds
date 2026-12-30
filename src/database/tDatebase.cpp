@@ -1577,7 +1577,14 @@ bool TDB::InsertByDeType(std::string strTag, std::string& sDe, const std::string
 //1.存数据元文件(曲线、json)或存数据元相关文件(图片) 2.存数据元索引文件或数据元列表文件
 bool TDB::Insert(std::string strTag, std::string& sDe, DB_TIME* time,bool buffered)
 {
-	return InsertDeJsonStr(strTag,*time,sDe,buffered);
+	DB_TIME dbt;
+	if (time != nullptr) {
+		dbt = *time;
+	}
+	else {
+		dbt.setNow();
+	}
+	return InsertDeJsonStr(strTag,dbt,sDe,buffered);
 }
 
 struct DE_TEMP {
