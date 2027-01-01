@@ -4607,6 +4607,17 @@ void rpcHandler::handleRpcCall_single(yyjson_val* jReq, RPC_RESP& rpcResp, std::
 
 	//心跳最先处理
 	if (method == "heartbeat") {
+		{
+			static time_t s_lastHbTime = 0;
+			time_t hbNow = time(nullptr);
+			if (s_lastHbTime == 0) {
+				LOG("[heartbeat] 首个心跳到达");
+			}
+			else if (hbNow - s_lastHbTime > 8) {
+				LOG("[warn][heartbeat] 心跳间隔异常: %d 秒", (int)(hbNow - s_lastHbTime));
+			}
+			s_lastHbTime = hbNow;
+		}
 		json j;
 		j["tdsVersion"] = tds->getSvnVersion();
 		j["startTime"] = g_strStartupTime;
@@ -6613,17 +6624,6 @@ string rpcHandler::rpc_heartbeat(json params, string& error , RPC_SESSION& sessi
 	{
 		if(params["clientName"] != nullptr)
 			session.name = params["clientName"];
-	}
-	{
-		static time_t s_lastHbTime = 0;
-		time_t hbNow = time(nullptr);
-		if (s_lastHbTime == 0) {
-			LOG("[heartbeat] 首个心跳到达");
-		}
-		else if (hbNow - s_lastHbTime > 8) {
-			LOG("[warn][heartbeat] 心跳间隔异常: %d 秒", (int)(hbNow - s_lastHbTime));
-		}
-		s_lastHbTime = hbNow;
 	}
 	return "\"pong\"";
 }
