@@ -1667,7 +1667,13 @@ void WebServer::removeWsSession(mg_connection* c) {
 
 void webThread(WebServer* pSrv,int port) {
 	setThreadName("mongoose polling thread");
-	for (;;) mg_mgr_poll(&pSrv->m_mgr, 1000);                         // Event loop
+	for (;;) {
+		TIME tPoll = timeopt::now();
+		mg_mgr_poll(&pSrv->m_mgr, 1000);
+		long long pollMs = timeopt::CalcTimePassMilliSecond(tPoll);
+		if (pollMs > 2000)
+			LOG("[warn]webThread mg_mgr_poll 单次耗时 %d ms (port %d)", (int)pollMs, port);
+	}                         // Event loop
 	mg_mgr_free(&pSrv->m_mgr);                                        // Cleanup
 }
 

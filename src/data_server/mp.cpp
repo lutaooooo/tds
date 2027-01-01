@@ -205,6 +205,19 @@ bool MP::loadConf(yyjson_val* conf, bool bCreate)
 	yyjson_val* yyDefaultVal = yyjson_obj_get(conf, "defaultVal");
 	if (yyDefaultVal) {
 		const char* pdv = yyjson_get_str(yyDefaultVal);
+		string sDefaultVal;
+		if (pdv == nullptr) {
+			//defaultVal 可能不是字符串类型(数字/布尔/null)，yyjson_get_str 返回空指针，直接 strcmp 会崩溃
+			char* pdvJson = yyjson_val_write(yyDefaultVal, 0, nullptr);
+			if (pdvJson != nullptr) {
+				sDefaultVal = pdvJson;
+				free(pdvJson);
+			}
+		}
+		else {
+			sDefaultVal = pdv;
+		}
+		pdv = sDefaultVal.c_str();
 		if(m_valType == VAL_TYPE::str){
 			m_defaultVal = JSON_STR_VAL(pdv);
 		}

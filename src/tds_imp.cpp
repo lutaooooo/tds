@@ -441,7 +441,9 @@ std::string execCommand(const char* cmd) {
 
 std::string getSystemBootTime() {
 #ifdef _WIN32
+	TIME _bootT0 = timeopt::now();
 	std::string output = execCommand("systeminfo");
+	LOG("[启动耗时] systeminfo 用时 %d ms", (int)timeopt::CalcTimePassMilliSecond(_bootT0));
 	std::string bootTimeLabel =charCodec::utf8_to_gb("系统启动时间:");
 	size_t pos = output.find(bootTimeLabel);
 	if (pos != std::string::npos) {
@@ -920,6 +922,7 @@ bool TDS_imp::run(string cmdline) {
 		}
 	}
 	streamSrv.run();
+	LOG("[启动耗时] streamSrv.run 完成，距启动 %d ms", (int)timeopt::CalcTimePassMilliSecond(exeTime));
 
 	//create browser window
 	if (conf->uiMode == "chrome") {
@@ -933,9 +936,11 @@ bool TDS_imp::run(string cmdline) {
 #endif
 
 	g_ComputerStartupTime = getSystemBootTime();
+	LOG("[启动耗时] getSystemBootTime 完成，距启动 %d ms", (int)timeopt::CalcTimePassMilliSecond(exeTime));
 
 	// 加载数据模拟配置
 	loadDataSimu();
+	LOG("[启动耗时] loadDataSimu 完成，距启动 %d ms", (int)timeopt::CalcTimePassMilliSecond(exeTime));
 
 	//开启一个线程,进行数据仿真
 	thread t(runDataSimu);
